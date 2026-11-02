@@ -45,6 +45,9 @@ Two of these are easy to miss and neither fails loudly:
 
 The list in `local-build-scripts/README.md` omits `device-tree-compiler`.
 
+The `ipl` target needs the `uboot` packages plus `unzip`; `build ipl` refuses
+to start without them.
+
 ### 2. Kernel source
 
 `workspace/linux-sh/` is gitignored and cloned on demand — but the build only offers to

@@ -11,6 +11,7 @@ and FIT image (`PLATFORM=RCAR-V4H-SH`).
 ├── build_ext_modules.sh
 ├── build_fitimage.sh
 ├── build_initramfs.sh
+├── build_ipl.sh
 ├── build_kernel.sh
 ├── build_uboot.sh
 ├── common.sh
@@ -20,6 +21,9 @@ and FIT image (`PLATFORM=RCAR-V4H-SH`).
 │       └── boot.cmd
 ├── initramfs/
 │   └── init
+├── ipl/
+│   ├── burning/
+│   └── License/
 ├── main_build.sh
 ├── patches/
 │   ├── cmem/
@@ -56,6 +60,8 @@ sudo apt install \
     libgnutls28-dev \
     srecord
 ```
+
+The `ipl` target needs the `uboot` packages plus `unzip`.
 
 ## Usage
 
@@ -123,6 +129,15 @@ Option:
                 - fetch (fetch the pinned revision and reset the source)
                 - clean (reset the source, remove the build directory and
                          the U-Boot files in UBOOT_OUTPUT_DIR)
+
+        7. ipl
+            Build the IPL burning package: flash.bin (from the uboot target)
+            plus the tools, flash writer, PCIe firmware and licences that
+            write it to the board's QSPI flash. Build only: nothing is
+            written to the board.
+            <sub_command>:
+                - all   (build U-Boot, then install the package)
+                - clean (remove IPL_OUTPUT_DIR)
 
 For example:
     Build all images (Kernel image and device tree) for the Linux Kernel:
@@ -221,6 +236,7 @@ ready to build:
     ├── u-boot-release/           flash.bin and the other U-Boot outputs
     ├── initramfs/                busybox tree and uInitramfs.cpio.gz
     ├── fitimage/                 FIT inputs and fitImage
+    ├── ipl-burning/              IPL burning package
     └── downloads/                checksum-verified download cache
 ```
 
@@ -270,7 +286,7 @@ a single run: `KERNEL_MODULES_OUTPUT_DIR=/tmp/mods ./main_build.sh kernel module
 - **KERNEL_DIR**: Kernel source tree. Defaults to `<rcar-utils>/workspace/linux-sh`.
 - **KERNEL_URL** / **KERNEL_BRANCH**: Repository and branch used when the kernel source has to be cloned.
 - **WORKSPACE_DIR**: Parent of every output directory. Defaults to `<rcar-utils>/workspace`. Set it to move all of them at once.
-- **KERNEL_MODULES_OUTPUT_DIR**, **EXT_MODULES_SRC_DIR**, **TFA_SRC_DIR**, **INITRAMFS_SRC_DIR**, **FIT_OUTPUT_DIR**, **DOWNLOAD_DIR**: One output directory each, all under `WORKSPACE_DIR` by default.
+- **KERNEL_MODULES_OUTPUT_DIR**, **EXT_MODULES_SRC_DIR**, **TFA_SRC_DIR**, **INITRAMFS_SRC_DIR**, **FIT_OUTPUT_DIR**, **IPL_OUTPUT_DIR**, **DOWNLOAD_DIR**: One output directory each, all under `WORKSPACE_DIR` by default.
 
 ARM Trusted Firmware settings, only used by the `bl31` target:
 
@@ -301,6 +317,12 @@ FIT image settings, only used by the `fitimage` target:
 - **FIT_KERNEL_LOADADDR** / **FIT_ATF_LOADADDR**: Load/entry addresses, must match the board's U-Boot environment.
 - **FIT_ITS**: Optional path to a hand-written image tree source, used instead of the generated one.
 
+
+IPL burning package settings, only used by the `ipl` target:
+
+- **UBOOT_PV**: Version recorded in the package's licence directory, `v2026.10+git` by default. U-Boot itself comes from the `uboot` target settings.
+- **PYTHON_EMBED_URL** / **PYTHON_EMBED_SHA256**: Embedded Python for running the burning tool on Windows.
+- **GET_PIP_URL** / **GET_PIP_SHA256**: `get-pip.py` for that embedded Python.
 
 Out-of-tree module settings, only used by the `ext-modules` target:
 

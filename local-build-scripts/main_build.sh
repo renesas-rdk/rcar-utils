@@ -38,6 +38,9 @@ else
 			"uboot")
 				./build_uboot.sh "${2}"
 				;;
+			"ipl")
+				./build_ipl.sh "${2}"
+				;;
 			*)
 				show_help
 				;;

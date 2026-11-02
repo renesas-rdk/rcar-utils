@@ -68,6 +68,15 @@ Option:
                 - clean (reset the source, remove the build directory and
                          the U-Boot files in UBOOT_OUTPUT_DIR)
 
+        7. ipl
+            Build the IPL burning package: flash.bin (from the uboot target)
+            plus the tools, flash writer, PCIe firmware and licences that
+            write it to the board's QSPI flash. Build only: nothing is
+            written to the board.
+            <sub_command>:
+                - all   (build U-Boot, then install the package)
+                - clean (remove IPL_OUTPUT_DIR)
+
 For example:
     Build all images (Kernel image and device tree) for the Linux Kernel:
         \$ ./main_build.sh kernel all
@@ -143,6 +152,7 @@ UBOOT_OUTPUT_DIR="${UBOOT_OUTPUT_DIR:-${WORKSPACE_DIR}/u-boot-release}"
 INITRAMFS_SRC_DIR="${INITRAMFS_SRC_DIR:-${WORKSPACE_DIR}/initramfs}"
 INITRAMFS_OUTPUT_DIR="${INITRAMFS_OUTPUT_DIR:-${INITRAMFS_SRC_DIR}}"
 FIT_OUTPUT_DIR="${FIT_OUTPUT_DIR:-${WORKSPACE_DIR}/fitimage}"
+IPL_OUTPUT_DIR="${IPL_OUTPUT_DIR:-${WORKSPACE_DIR}/ipl-burning}"
 
 # Make sure KERNEL_DIR holds a kernel source tree, offering to clone it when it
 # does not. Only the branch the build needs is fetched.
