@@ -157,9 +157,8 @@ KERNEL_MODULES_OUTPUT_DIR=/tmp/mods ./scripts/rcar-driver.sh build kernel module
 
 Pinned inputs live here too: `CMEM_SRCREV`, `QOS_SRCREV`, `GLES_SHA256`,
 `TFA_SRCREV`, `UBOOT_SRCREV`, `BUSYBOX_SHA256`, `PCIE_FW_SHA256`, plus
-`FIT_KERNEL_LOADADDR=0x50200000` / `FIT_ATF_LOADADDR=0x46400000`.
-`KERNEL_LOCALVERSION` is commented out: the release comes from the kernel
-branch (`6.18.54-rcarv4h-sh`).
+`FIT_KERNEL_LOADADDR=0x50200000` / `FIT_ATF_LOADADDR=0x46400000` and
+`KERNEL_LOCALVERSION=-rcarv4h-sh` (release `6.18.54-rcarv4h-sh`).
 
 ## Kernel variants
 

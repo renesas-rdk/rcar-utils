@@ -107,11 +107,14 @@ mk_config_merged() {
 
 	merged="$(mktemp -t rcar-merged-config.XXXXXX)"
 	cat "${defconfig_file}" "${fragment_file}" > "${merged}"
-	# The branch sets CONFIG_LOCALVERSION
-	echo "CONFIG_LOCALVERSION_AUTO=n" >> "${merged}"
-	if [ -n "${KERNEL_LOCALVERSION:-}" ]; then
-		echo "CONFIG_LOCALVERSION=\"${KERNEL_LOCALVERSION}\"" >> "${merged}"
-	fi
+	# Last assignment wins, so pin the local version here.
+	{
+		echo "CONFIG_LOCALVERSION_AUTO=n"
+		echo "CONFIG_LOCALVERSION=\"${KERNEL_LOCALVERSION:--rcarv4h-sh}\""
+	} >> "${merged}"
+	# The variant fragment goes last of all: it is meant to override the board
+	# configuration, and its CONFIG_LOCALVERSION has to beat the one just
+	# written above.
 	if [ -n "${VARIANT_FRAGMENT}" ]; then
 		cat "${VARIANT_FRAGMENT}" >> "${merged}"
 	fi

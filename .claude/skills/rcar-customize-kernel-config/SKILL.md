@@ -27,10 +27,9 @@ Every kernel target configures first through `build_kernel.sh` and
 1. `arch/arm64/configs/sparrow_hawk_defconfig` and
    `arch/arm64/configs/sparrow_hawk.config` are **concatenated** into a temp
    file (`mktemp -t rcar-merged-config.XXXXXX`, so `$TMPDIR` or `/tmp`).
-2. `CONFIG_LOCALVERSION_AUTO=n` is appended, plus
-   `CONFIG_LOCALVERSION="${KERNEL_LOCALVERSION}"` only when
-   `KERNEL_LOCALVERSION` is set (unset by default). Unset, the suffix comes
-   from the kernel branch's fragment (`-rcarv4h-sh`).
+2. Two lines are appended last, so they always win:
+   `CONFIG_LOCALVERSION_AUTO=n` and
+   `CONFIG_LOCALVERSION="${KERNEL_LOCALVERSION}"` (default `-rcarv4h-sh`).
 3. `make KCONFIG_ALLCONFIG=<merged> alldefconfig` fills in every other symbol.
 
 **Last assignment wins.** The fragment overrides the defconfig, which is what
@@ -141,8 +140,7 @@ To go back to the board configuration and throw local changes away:
 
 ## Changing the module suffix
 
-`KERNEL_LOCALVERSION` (commented out in `config.ini`; unset means the branch's
-`-rcarv4h-sh`) replaces the
+`KERNEL_LOCALVERSION` in `config.ini` (default `-rcarv4h-sh`) becomes the
 `uname -r` suffix and therefore the **module install path**
 `/usr/lib/modules/<version><suffix>/`.
 
