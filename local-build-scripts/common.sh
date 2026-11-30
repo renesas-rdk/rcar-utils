@@ -122,8 +122,8 @@ RCAR_UTILS_DIR="$(cd "${COMMON_SH_DIR}/.." && pwd)"
 
 # Kernel source tree. Cloned on demand by ensure_kernel_dir().
 KERNEL_DIR="${KERNEL_DIR:-${RCAR_UTILS_DIR}/workspace/linux-sh}"
-KERNEL_URL="${KERNEL_URL:-https://github.com/renesas-rcar/linux-bsp.git}"
-KERNEL_BRANCH="${KERNEL_BRANCH:-v6.12.80/rcar-6.1.0}"
+KERNEL_URL="${KERNEL_URL:-https://github.com/renesas-rdk/linux-sh.git}"
+KERNEL_BRANCH="${KERNEL_BRANCH:-ubuntu/rcar-x5h-ironhide}"
 # Pinned commit. Leave empty to build the tip of KERNEL_BRANCH.
 KERNEL_SRCREV="${KERNEL_SRCREV:-e1e83b5711610d83941c51dcf48418eda209f339}"
 

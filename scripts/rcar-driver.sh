@@ -82,8 +82,8 @@ do_preflight() {
 	else
 		bad "no kernel source at ${KERNEL_DIR}"
 		note "The build only offers to clone it when stdin is a TTY. Non-interactively:"
-		note "  git clone --single-branch --branch v6.12.80/rcar-6.1.0 \\"
-		note "      https://github.com/renesas-rcar/linux-bsp.git ${KERNEL_DIR}"
+		note "  git clone --single-branch --branch ubuntu/rcar-x5h-ironhide \\"
+		note "      https://github.com/renesas-rdk/linux-sh.git ${KERNEL_DIR}"
 		note "  git -C ${KERNEL_DIR} checkout e1e83b5711610d83941c51dcf48418eda209f339"
 	fi
 }

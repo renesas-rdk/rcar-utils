@@ -41,8 +41,8 @@ Two things are needed before the first build:
 
 1. **The kernel source**, cloned on demand when stdin is a TTY, or by hand:
    ```bash
-   git clone --single-branch --branch v6.12.80/rcar-6.1.0 \
-       https://github.com/renesas-rcar/linux-bsp.git workspace/linux-sh
+   git clone --single-branch --branch ubuntu/rcar-x5h-ironhide \
+       https://github.com/renesas-rdk/linux-sh.git workspace/linux-sh
    git -C workspace/linux-sh checkout e1e83b5711610d83941c51dcf48418eda209f339
    ```
 
