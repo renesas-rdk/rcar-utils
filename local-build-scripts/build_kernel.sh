@@ -294,6 +294,7 @@ mk_modules_install() {
 	# No firmware is installed with the modules. The three blobs are linked
 	# into the kernel image (CONFIG_EXTRA_FIRMWARE, ensure_firmware_blobs).
 
+	pack_modules_tgz || exit 1
 	echo "Installed kernel modules to ${KERNEL_MODULES_OUTPUT_DIR}"
 }
 

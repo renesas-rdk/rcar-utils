@@ -124,6 +124,8 @@ KERNEL_SRCREV="${KERNEL_SRCREV:-e1e83b5711610d83941c51dcf48418eda209f339}"
 WORKSPACE_DIR="${WORKSPACE_DIR:-${RCAR_UTILS_DIR}/workspace}"
 KERNEL_MODULES_OUTPUT_DIR="${KERNEL_MODULES_OUTPUT_DIR:-${WORKSPACE_DIR}/kernel-modules}"
 EXT_MODULES_SRC_DIR="${EXT_MODULES_SRC_DIR:-${WORKSPACE_DIR}/ext-modules}"
+# KERNEL_MODULES_OUTPUT_DIR packed as one file, like Yocto modules-<machine>.tgz.
+MODULES_TGZ="${MODULES_TGZ:-${WORKSPACE_DIR}/modules-ironhide.tgz}"
 TFA_SRC_DIR="${TFA_SRC_DIR:-${WORKSPACE_DIR}/arm-trusted-firmware}"
 TFA_OUTPUT_DIR="${TFA_OUTPUT_DIR:-${TFA_SRC_DIR}/release}"
 OPTEE_SRC_DIR="${OPTEE_SRC_DIR:-${WORKSPACE_DIR}/optee}"
@@ -261,6 +263,12 @@ FW_INSTALL_DIR="${FW_INSTALL_DIR:-/lib/firmware}"
 # Optional source directory holding the three blobs, copied to FW_INSTALL_DIR
 # when they are not already there. Set in config.ini.
 FW_DIR="${FW_DIR:-}"
+
+# Pack the staged module tree (usr/lib/modules, firmware, conf) into MODULES_TGZ.
+pack_modules_tgz() {
+	tar -czf "${MODULES_TGZ}" -C "${KERNEL_MODULES_OUTPUT_DIR}" usr || return 1
+	echo "Packed ${MODULES_TGZ}"
+}
 
 fw_blobs_installed() {
 	local blob
