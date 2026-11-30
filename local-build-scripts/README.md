@@ -260,9 +260,9 @@ ready to build:
 
 ```
 <rcar-utils>/
-├── linux-sh/                     kernel source, cloned on demand
 ├── local-build-scripts/
 └── workspace/
+    ├── linux-sh/                 kernel source, cloned on demand
     ├── kernel-modules/           installed modules and their .conf files
     ├── ext-modules/              (unused - ext-modules is a stub)
     ├── arm-trusted-firmware/     TF-A source and release/apu-bl31-ironhide.{bin,elf,srec}
@@ -273,16 +273,16 @@ ready to build:
     └── downloads/                checksum-verified download cache
 ```
 
-`linux-sh/` and `workspace/` are in `.gitignore`.
+`workspace/` (with the kernel in `workspace/linux-sh/`) is in `.gitignore`.
 
-When `linux-sh/` is missing, the build prints the repository and branch it is
+When `workspace/linux-sh/` is missing, the build prints the repository and branch it is
 about to use and asks before cloning — only when stdin is a TTY. It then
 checks out the pinned `KERNEL_SRCREV`. Non-interactively, clone it by hand:
 
 ```bash
 git clone --single-branch --branch v6.12.80/rcar-6.1.0 \
-    https://github.com/renesas-rcar/linux-bsp.git linux-sh
-git -C linux-sh checkout e1e83b5711610d83941c51dcf48418eda209f339
+    https://github.com/renesas-rcar/linux-bsp.git workspace/linux-sh
+git -C workspace/linux-sh checkout e1e83b5711610d83941c51dcf48418eda209f339
 ```
 
 ### config.ini
@@ -298,7 +298,7 @@ sourced by the scripts, so even an empty assignment would overwrite the
 environment. While a line stays commented out, the same variable can be set for
 a single run: `KERNEL_MODULES_OUTPUT_DIR=/tmp/mods ./main_build.sh kernel modules-install`.
 
-- **KERNEL_DIR**: Kernel source tree. Defaults to `<rcar-utils>/linux-sh`.
+- **KERNEL_DIR**: Kernel source tree. Defaults to `<rcar-utils>/workspace/linux-sh`.
 - **KERNEL_URL** / **KERNEL_BRANCH** / **KERNEL_SRCREV**: Repository and branch used when the kernel source has to be cloned, and the exact commit checked out afterwards (`renesas-rcar/linux-bsp`, `v6.12.80/rcar-6.1.0`, `e1e83b57…`).
 - **WORKSPACE_DIR**: Parent of every output directory. Defaults to `<rcar-utils>/workspace`. Set it to move all of them at once.
 - **KERNEL_MODULES_OUTPUT_DIR**, **EXT_MODULES_SRC_DIR**, **TFA_SRC_DIR**, **OPTEE_SRC_DIR**, **UBOOT_SRC_DIR**, **INITRAMFS_SRC_DIR**, **FIT_OUTPUT_DIR**, **DOWNLOAD_DIR**: One output directory each, all under `WORKSPACE_DIR` by default.
