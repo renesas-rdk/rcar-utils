@@ -284,7 +284,7 @@ verify_modules() {
 	fi
 
 	local m
-	for m in cmemdrv pvrsrvkm; do
+	for m in cmemdrv pvrsrvkm vspm vspm_if; do
 		if [ -f "${moddir}/extra/${m}.ko" ]; then
 			ok "out-of-tree ${m}.ko installed"
 		else

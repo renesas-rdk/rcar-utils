@@ -117,8 +117,8 @@ Option:
             NOT IMPLEMENTED for X5H - exits 1 with an explanation.
 
         6. ext-modules
-            cmemdrv and the PowerVR GPU module (pvrsrvkm) of the Yocto ADAS
-            image, pinned as in meta-renesas SDK v4.39.0, plus the GPU user
+            cmemdrv, the PowerVR GPU module (pvrsrvkm), vspm and vspm_if of
+            the Yocto ADAS image, pinned as in meta-renesas SDK v4.39.0, plus the GPU user
             space in workspace/gles-user. qos is not built (not in that image).
             pvrsrvkm is not auto-loaded, as in Yocto.
             <sub_command>:

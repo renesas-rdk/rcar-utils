@@ -1,10 +1,10 @@
 #!/bin/bash
 #
 # Build the out-of-tree kernel modules the Yocto rcar-image-adas ships for
-# X5H Ironhide: cmemdrv (contiguous memory) and pvrsrvkm (PowerVR GPU), plus
-# the matching GPU user-space binaries. Sources and revisions follow
+# X5H Ironhide: cmemdrv (contiguous memory), pvrsrvkm (PowerVR GPU), vspm and
+# vspm_if (VSP Manager), plus the matching GPU user-space binaries. Sources and revisions follow
 # meta-renesas/meta-rcar-gen5 (SDK v4.39.0): kernel-module-cmemdrv_0.1.bb,
-# kernel-module-gles.bb, gles-user-module.bb. qos is not built: the Yocto
+# kernel-module-gles.bb, gles-user-module.bb, kernel-module-vspm{,-if}.bb. qos is not built: the Yocto
 # image does not include it.
 #
 set -uo pipefail
@@ -33,16 +33,25 @@ GLES_URL="${GLES_URL:-${GFX_RAW}/gfxdrv/GSX_KM_X5H.tar.bz2}"
 GLES_SHA256="${GLES_SHA256:-9c36c8127c3a6c3e6882059ee11b665c98ff35ed0a4a61e1c2b3696c5b6cdc17}"
 GLES_USER_URL="${GLES_USER_URL:-${GFX_RAW}/opengl/r8a78000_linux_gsx_binaries_gles.tar.bz2}"
 GLES_USER_SHA256="${GLES_USER_SHA256:-85ad8645b856bef8963d7459529a6e5ce51b847469790588e9732275e12b8b6e}"
+VSPM_URL="${VSPM_URL:-https://github.com/renesas-rcar/vspm_drv.git}"
+VSPM_SRCREV="${VSPM_SRCREV:-f26fd45bf24a0ae40949945b82ba5320a6fc00e5}"
+VSPMIF_URL="${VSPMIF_URL:-https://github.com/renesas-rcar/vspmif_drv.git}"
+VSPMIF_SRCREV="${VSPMIF_SRCREV:-5d9a7bedf9d19d63fb80a15418a231bee46157f0}"
+VSPM_DRV="vspm-module/files/vspm/drv"
+VSPMIF_DRV="vspm_if-module/files/vspm_if/drv"
 GLES_KO="rogue_km/binary_r8a78000_linux_nullws_drm_release/target_aarch64/kbuild/pvrsrvkm.ko"
 
 # "<name>|<git|tar>|<url>|<srcrev or sha256>|<build subdir>|<.ko glob>|<install subdir>"
 EXT_MODULES=(
 	"cmem|git|${CMEM_URL}|${CMEM_SRCREV}|.|*.ko|extra"
 	"gles|tar|${GLES_URL}|${GLES_SHA256}|rogue_km/build/linux/r8a78000_linux|${GLES_KO}|extra"
+	"vspm|git|${VSPM_URL}|${VSPM_SRCREV}|${VSPM_DRV}|${VSPM_DRV}/vspm.ko|extra"
+	"vspm-if|git|${VSPMIF_URL}|${VSPMIF_SRCREV}|${VSPMIF_DRV}|${VSPMIF_DRV}/vspm_if.ko|extra"
 )
 
-# cmem's Makefile uses KERNEL_SRC, the GPU one KERNELDIR.
+# cmem's Makefile uses KERNEL_SRC, the GPU one KERNELDIR, vspm KERNELSRC.
 export KERNELDIR="${KERNEL_DIR}"
+export KERNELSRC="${KERNEL_DIR}"
 export KERNEL_SRC="${KERNEL_DIR}"
 # Same as build_kernel.sh: no '+' suffix, so the modules land in the same
 # /lib/modules/<release> as the in-tree ones.
@@ -164,11 +173,31 @@ mk_build() {
 		IFS='|' read -r name type url rev sub _ _ <<<"${entry}"
 		ensure_src "${name}" "${type}" "${url}" "${rev}"
 		echo "--- building ${name}"
-		# Both makefiles break on host compiler flags.
-		( unset CFLAGS CPPFLAGS CXXFLAGS LDFLAGS CC
-		  make -C "${EXT_MODULES_SRC_DIR}/${name}/${sub}" -j"${JOBS:-$(nproc)}" \
-			KCFLAGS="${GLES_KCFLAGS}" ) || exit 1
+		build_module "${name}" "${EXT_MODULES_SRC_DIR}/${name}/${sub}" || exit 1
 	done
+}
+
+# Build one module in its directory. The makefiles break on host compiler flags.
+build_module() {
+	local name="$1" dir="$2"
+	local jobs="-j${JOBS:-$(nproc)}"
+	local vspm_dir="${EXT_MODULES_SRC_DIR}/vspm/${VSPM_DRV}"
+	(
+		unset CFLAGS CPPFLAGS CXXFLAGS LDFLAGS CC
+		case "${name}" in
+		gles)
+			make -C "${dir}" "${jobs}" KCFLAGS="${GLES_KCFLAGS}" ;;
+		vspm-if)
+			# Its Makefile wants vspm's headers and symbols copied into the
+			# kernel tree; point kbuild at the vspm build instead.
+			make -C "${KERNEL_DIR}" M="${dir}" "${jobs}" \
+				KBUILD_EXTRA_SYMBOLS="${vspm_dir}/Module.symvers" \
+				EXTRA_CFLAGS="-I${dir} -I${dir}/../include -I${vspm_dir}/../include" modules ;;
+		*)
+			# The vspm and cmem makefiles use $(PWD) as the module directory.
+			cd "${dir}" && PWD="${dir}" make "${jobs}" ;;
+		esac
+	)
 }
 
 # Copy the built .ko files into the staged module tree.
@@ -199,6 +228,13 @@ install_module_config() {
 	echo "options cmemdrv bsize=${CMEM_BSIZE}" > "${dest}/usr/lib/modprobe.d/cmemdrv.conf"
 	install -Dm 644 "${EXT_MODULES_SRC_DIR}/cmem/cmemdrv.h" "${dest}/usr/include/linux/cmemdrv.h"
 	echo "  modules-load.d/cmemdrv.conf, modprobe.d/cmemdrv.conf, include/linux/cmemdrv.h"
+	# VSP Manager headers go to RENESAS_DATADIR/include (/usr/local), as in Yocto.
+	local h
+	for h in "vspm/${VSPM_DRV}/../include/"{vspm_cmn.h,vsp_drv.h,fdp_drv.h} \
+		 "vspm-if/${VSPMIF_DRV}/../include/vspm_if.h"; do
+		install -Dm 644 "${EXT_MODULES_SRC_DIR}/${h}" "${dest}/usr/local/include/$(basename "${h}")" || exit 1
+	done
+	echo "  usr/local/include/{vspm_cmn,vsp_drv,fdp_drv,vspm_if}.h"
 	# pvrsrvkm is not auto-loaded, as in Yocto (blacklisted there, loaded by
 	# its pvrinit service after the GPU power domains are switched on).
 }
