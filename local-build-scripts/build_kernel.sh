@@ -40,6 +40,8 @@ if [[ -z "${KERN_DEFCONFIG[$PLATFORM]+x}" ]]; then
 fi
 DEFCONFIG="${KERN_DEFCONFIG[$PLATFORM]}"
 CONFIG_FRAGMENT="${KERN_CONFIG_FRAGMENT[$PLATFORM]:-}"
+# USB/HID device drivers of the Yocto ADAS kernel, merged for every build.
+BOARD_FRAGMENT="${COMMON_SH_DIR}/kernel-config/board/usb-devices.config"
 
 # Optional kernel variant. KERNEL_VARIANT=<name> merges
 # kernel-config/<name>.config on top of the board defconfig and fragment,
@@ -103,6 +105,7 @@ mk_config_merged() {
 	if [ -n "${CONFIG_FRAGMENT}" ]; then
 		inputs+=("arch/arm64/configs/${CONFIG_FRAGMENT}")
 	fi
+	inputs+=("${BOARD_FRAGMENT}")
 
 	for f in "${inputs[@]}"; do
 		if [ ! -f "$f" ]; then
@@ -174,11 +177,7 @@ mk_distclean() {
 # overwriting whatever is there now, and record what was generated.
 config_generate() {
 	kernel_setup
-	if [ -n "${CONFIG_FRAGMENT}" ] || [ -n "${VARIANT_FRAGMENT}" ]; then
-		mk_config_merged
-	else
-		make "${DEFCONFIG}" || exit 1
-	fi
+	mk_config_merged
 	cp .config "${CONFIG_STAMP}" || exit 1
 }
 

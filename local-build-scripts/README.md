@@ -27,6 +27,7 @@ directory.
 ├── initramfs/
 │   └── init                  V4H leftover, unused while initramfs is a stub
 ├── kernel-config/
+│   ├── board/usb-devices.config  USB/HID drivers of the Yocto kernel, always merged
 │   └── preempt-rt.config     PREEMPT_RT variant (configure stage verified on X5H)
 ├── main_build.sh
 └── README.md
@@ -218,10 +219,9 @@ To go back to the board configuration and discard local changes:
 `menuconfig` also generates a `.config` first when the kernel tree does not have
 one yet, so it never starts from the plain arm64 defaults.
 
-`KERNEL_VARIANT=<name>` merges `kernel-config/<name>.config` last. X5H has no
-board fragment, so setting a variant is what switches `build_kernel.sh` from
-plain `make defconfig` to the merge path (`defconfig` + variant →
-`alldefconfig`). An empty `KERNEL_LOCALVERSION` stays empty. With
+Every kernel is configured with `alldefconfig` from `defconfig` +
+`kernel-config/board/usb-devices.config`. `KERNEL_VARIANT=<name>` merges
+`kernel-config/<name>.config` after both. An empty `KERNEL_LOCALVERSION` stays empty. With
 `KERNEL_VARIANT=preempt-rt` the configure stage gives `CONFIG_PREEMPT_RT=y`
 and `CONFIG_LOCALVERSION="-arm64-renesas-rt"` (verified on the build server).
 A full RT build and an RT boot have not been run. The fragment's pin-back list
