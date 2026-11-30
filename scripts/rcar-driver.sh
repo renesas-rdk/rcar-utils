@@ -98,8 +98,8 @@ do_preflight() {
 do_build() {
 	if [ $# -lt 2 ]; then
 		echo "usage: rcar-driver.sh build <target> <sub_command>" >&2
-		echo "  targets: kernel bl31 optee uboot fitimage" >&2
-		echo "  (ext-modules and initramfs are not implemented for X5H yet)" >&2
+		echo "  targets: kernel ext-modules bl31 optee uboot fitimage" >&2
+		echo "  (initramfs is not implemented for X5H yet)" >&2
 		return 2
 	fi
 	head_ "Build: $1 $2"
@@ -283,10 +283,14 @@ verify_modules() {
 		note "  rcar-driver.sh build kernel modules-install"
 	fi
 
-	# No out-of-tree modules are checked: the ext-modules target is not
-	# implemented for X5H (V4H's cmemdrv/qos/pvrsrvkm set has not been
-	# researched for this SoC - see local-build-scripts/build_ext_modules.sh).
-	note "out-of-tree modules not checked - ext-modules is not implemented yet"
+	local m
+	for m in cmemdrv pvrsrvkm; do
+		if [ -f "${moddir}/extra/${m}.ko" ]; then
+			ok "out-of-tree ${m}.ko installed"
+		else
+			note "${m}.ko absent (run: rcar-driver.sh build ext-modules install)"
+		fi
+	done
 
 	# Nothing firmware-related is staged with the modules on X5H: the three
 	# blobs are linked into the kernel image at build time by

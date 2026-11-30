@@ -13,7 +13,7 @@ directory.
 ```
 .
 ├── build_bl31.sh
-├── build_ext_modules.sh      stub - not implemented for X5H, exits 1
+├── build_ext_modules.sh      cmemdrv + PowerVR GPU module and user space
 ├── build_fitimage.sh
 ├── build_initramfs.sh        stub - not implemented for X5H, exits 1
 ├── build_kernel.sh
@@ -29,10 +29,6 @@ directory.
 ├── kernel-config/
 │   └── preempt-rt.config     PREEMPT_RT variant (configure stage verified on X5H)
 ├── main_build.sh
-├── patches/                  V4H ext-modules patches, unused while it is a stub
-│   ├── cmem/
-│   ├── gles/
-│   └── qos/
 └── README.md
 ```
 
@@ -120,7 +116,12 @@ Option:
             NOT IMPLEMENTED for X5H - exits 1 with an explanation.
 
         6. ext-modules
-            NOT IMPLEMENTED for X5H - exits 1 with an explanation.
+            cmemdrv and the PowerVR GPU module (pvrsrvkm) of the Yocto ADAS
+            image, pinned as in meta-renesas SDK v4.39.0, plus the GPU user
+            space in workspace/gles-user. qos is not built (not in that image).
+            pvrsrvkm is not auto-loaded, as in Yocto.
+            <sub_command>:
+                - fetch | all | install | clean
 
         7. fitimage
             Build the deployable U-Boot FIT image (fitImage): kernel + the
@@ -264,7 +265,9 @@ ready to build:
 └── workspace/
     ├── linux-sh/                 kernel source, cloned on demand
     ├── kernel-modules/           installed modules and their .conf files
-    ├── ext-modules/              (unused - ext-modules is a stub)
+    ├── ext-modules/              cmem and GPU module sources
+    ├── gles-user/                GPU user space (usr/, etc/)
+    ├── modules-ironhide.tgz      kernel-modules/ packed
     ├── arm-trusted-firmware/     TF-A source and release/apu-bl31-ironhide.{bin,elf,srec}
     ├── optee/                    OP-TEE source and release/apu-tee-ironhide.{bin,elf,srec}
     ├── u-boot/                   U-Boot source and release/u-boot-elf-ironhide.srec

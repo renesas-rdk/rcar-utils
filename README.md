@@ -61,11 +61,9 @@ Uncomment a path in `config.ini` only to build somewhere else.
 
 ## What this does NOT build
 
-Two targets from the V4H original are present but deliberately stubbed - they
-exit 1 with an explanation rather than appearing to work:
+One target from the V4H original is present but deliberately stubbed - it
+exits 1 with an explanation rather than appearing to work:
 
-- `ext-modules` (cmem / qos / PowerVR GPU module) - X5H's out-of-tree module
-  set has not been researched.
 - `initramfs` - X5H boots its rootfs from eMMC/UFS; the PCIe-NVMe-root case
   that makes this mandatory on V4H has not been confirmed here.
 

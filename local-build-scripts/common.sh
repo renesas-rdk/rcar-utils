@@ -48,7 +48,14 @@ Option:
             Not supported. Exits 1. See build_initramfs.sh.
 
         6. ext-modules
-            Not supported. Exits 1. See build_ext_modules.sh.
+            Build the out-of-tree modules of the Yocto ADAS image: cmemdrv and
+            the PowerVR GPU module (pvrsrvkm), plus the GPU user space.
+            <sub_command>:
+                - fetch   (pinned sources)
+                - all     (build against the kernel; build the kernel first)
+                - install (build, stage into KERNEL_MODULES_OUTPUT_DIR and
+                           GLES_USER_OUTPUT_DIR, pack MODULES_TGZ)
+                - clean
 
         7. fitimage
             Build a U-Boot fitImage: kernel, device tree, optional ramdisk,
@@ -124,6 +131,8 @@ KERNEL_SRCREV="${KERNEL_SRCREV:-e1e83b5711610d83941c51dcf48418eda209f339}"
 WORKSPACE_DIR="${WORKSPACE_DIR:-${RCAR_UTILS_DIR}/workspace}"
 KERNEL_MODULES_OUTPUT_DIR="${KERNEL_MODULES_OUTPUT_DIR:-${WORKSPACE_DIR}/kernel-modules}"
 EXT_MODULES_SRC_DIR="${EXT_MODULES_SRC_DIR:-${WORKSPACE_DIR}/ext-modules}"
+# GPU user-space binaries (EGL/GLES/Vulkan/OpenCL), laid out like the rootfs.
+GLES_USER_OUTPUT_DIR="${GLES_USER_OUTPUT_DIR:-${WORKSPACE_DIR}/gles-user}"
 # KERNEL_MODULES_OUTPUT_DIR packed as one file, like Yocto modules-<machine>.tgz.
 MODULES_TGZ="${MODULES_TGZ:-${WORKSPACE_DIR}/modules-ironhide.tgz}"
 TFA_SRC_DIR="${TFA_SRC_DIR:-${WORKSPACE_DIR}/arm-trusted-firmware}"
