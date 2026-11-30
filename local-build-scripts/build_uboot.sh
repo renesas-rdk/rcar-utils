@@ -78,6 +78,9 @@ mk_build() {
 	make -C "${UBOOT_SRC_DIR}" "${UBOOT_DEFCONFIG}" || exit 1
 	make -C "${UBOOT_SRC_DIR}" -j"$(nproc)" || exit 1
 
+	# Default environment as text, for fw_setenv/mkenvimage (Yocto: u-boot-initial-env).
+	make -C "${UBOOT_SRC_DIR}" u-boot-initial-env || exit 1
+
 	if [ ! -f "${UBOOT_SRC_DIR}/u-boot-elf.srec" ]; then
 		echo "Error: ${UBOOT_SRC_DIR}/u-boot-elf.srec was not produced."
 		exit 1
@@ -94,7 +97,9 @@ mk_build() {
 	install -m 644 "${UBOOT_SRC_DIR}/u-boot.srec"     "${UBOOT_OUTPUT_DIR}/u-boot-ironhide.srec"
 	[ -f "${UBOOT_SRC_DIR}/u-boot.dtb" ] && \
 		install -m 644 "${UBOOT_SRC_DIR}/u-boot.dtb" "${UBOOT_OUTPUT_DIR}/u-boot-ironhide.dtb"
+	install -m 644 "${UBOOT_SRC_DIR}/u-boot-initial-env" "${UBOOT_OUTPUT_DIR}/u-boot-initial-env-ironhide"
 	echo "  ${UBOOT_NAME}.srec"
+	echo "  u-boot-initial-env-ironhide"
 	echo "  u-boot-ironhide.bin"
 	echo "  u-boot-ironhide.srec"
 	echo ""
