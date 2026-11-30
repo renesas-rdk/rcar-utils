@@ -84,7 +84,7 @@ do_preflight() {
 		note "The build only offers to clone it when stdin is a TTY. Non-interactively:"
 		note "  git clone --single-branch --branch ubuntu/rcar-x5h-ironhide \\"
 		note "      https://github.com/renesas-rdk/linux-sh.git ${KERNEL_DIR}"
-		note "  git -C ${KERNEL_DIR} checkout e1e83b5711610d83941c51dcf48418eda209f339"
+		note "  git -C ${KERNEL_DIR} checkout 3409fd7caaa6891b1c506d3e24fbc468047e1c87"
 	fi
 }
 

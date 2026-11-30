@@ -43,7 +43,7 @@ Two things are needed before the first build:
    ```bash
    git clone --single-branch --branch ubuntu/rcar-x5h-ironhide \
        https://github.com/renesas-rdk/linux-sh.git workspace/linux-sh
-   git -C workspace/linux-sh checkout e1e83b5711610d83941c51dcf48418eda209f339
+   git -C workspace/linux-sh checkout 3409fd7caaa6891b1c506d3e24fbc468047e1c87
    ```
 
 2. **Three firmware blobs** in `/lib/firmware` on the build host. The kernel

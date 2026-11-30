@@ -125,7 +125,7 @@ KERNEL_DIR="${KERNEL_DIR:-${RCAR_UTILS_DIR}/workspace/linux-sh}"
 KERNEL_URL="${KERNEL_URL:-https://github.com/renesas-rdk/linux-sh.git}"
 KERNEL_BRANCH="${KERNEL_BRANCH:-ubuntu/rcar-x5h-ironhide}"
 # Pinned commit. Leave empty to build the tip of KERNEL_BRANCH.
-KERNEL_SRCREV="${KERNEL_SRCREV:-e1e83b5711610d83941c51dcf48418eda209f339}"
+KERNEL_SRCREV="${KERNEL_SRCREV:-3409fd7caaa6891b1c506d3e24fbc468047e1c87}"
 
 # Build outputs and the sources the scripts clone themselves. Ignored by git.
 WORKSPACE_DIR="${WORKSPACE_DIR:-${RCAR_UTILS_DIR}/workspace}"
