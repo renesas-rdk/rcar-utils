@@ -289,6 +289,12 @@ mk_modules_install() {
 	echo "uio_pdrv_genirq" > "${KERNEL_MODULES_OUTPUT_DIR}/usr/lib/modules-load.d/uio_pdrv_genirq.conf"
 	echo 'options uio_pdrv_genirq of_id="generic-uio"' > "${KERNEL_MODULES_OUTPUT_DIR}/usr/lib/modprobe.d/uio_pdrv_genirq.conf"
 
+	# Same module policy as the Yocto ADAS image (linux-renesas_6.12.bb):
+	# dmatest is loaded at boot, max96712 and pci_endpoint_test are never
+	# auto-loaded.
+	echo "dmatest" > "${KERNEL_MODULES_OUTPUT_DIR}/usr/lib/modules-load.d/dmatest.conf"
+	printf 'blacklist max96712\nblacklist pci_endpoint_test\n' > "${KERNEL_MODULES_OUTPUT_DIR}/usr/lib/modprobe.d/blacklist.conf"
+
 	# No firmware is installed with the modules. The three blobs are linked
 	# into the kernel image (CONFIG_EXTRA_FIRMWARE, ensure_firmware_blobs).
 

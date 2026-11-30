@@ -235,8 +235,10 @@ install_module_config() {
 		install -Dm 644 "${EXT_MODULES_SRC_DIR}/${h}" "${dest}/usr/local/include/$(basename "${h}")" || exit 1
 	done
 	echo "  usr/local/include/{vspm_cmn,vsp_drv,fdp_drv,vspm_if}.h"
-	# pvrsrvkm is not auto-loaded, as in Yocto (blacklisted there, loaded by
-	# its pvrinit service after the GPU power domains are switched on).
+	# pvrsrvkm matches the "renesas,gsx" node, so udev would load it at boot
+	# before the GPU power domains are on. Load it by hand after power-up.
+	echo "blacklist pvrsrvkm" > "${dest}/usr/lib/modprobe.d/gles.conf"
+	echo "  modprobe.d/gles.conf (blacklist pvrsrvkm)"
 }
 
 # Stage the GPU user-space binaries; the firmware goes with the module.
