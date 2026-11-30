@@ -221,9 +221,10 @@ one yet, so it never starts from the plain arm64 defaults.
 
 Every kernel is configured with `alldefconfig` from `defconfig` +
 `kernel-config/board/usb-devices.config`. `KERNEL_VARIANT=<name>` merges
-`kernel-config/<name>.config` after both. An empty `KERNEL_LOCALVERSION` stays empty. With
+`kernel-config/<name>.config` after both. `KERNEL_LOCALVERSION` (`-rcarx5h-ironhide`) sets
+the release suffix; an empty value gives the bare `<version>`. With
 `KERNEL_VARIANT=preempt-rt` the configure stage gives `CONFIG_PREEMPT_RT=y`
-and `CONFIG_LOCALVERSION="-arm64-renesas-rt"` (verified on the build server).
+and `CONFIG_LOCALVERSION="-rcarx5h-ironhide-rt"`.
 A full RT build and an RT boot have not been run. The fragment's pin-back list
 was derived on V4H.
 
@@ -293,7 +294,7 @@ git -C workspace/linux-sh checkout e1e83b5711610d83941c51dcf48418eda209f339
 This configuration file contains the configurations for the build. Please make sure that you review all the settings carefully before performing a build.
 
 - **PLATFORM**: Select the supported platform (`RCAR-X5H-IRONHIDE`).
-- **KERNEL_LOCALVERSION**: Suffix appended to `uname -r`. Empty by default, and it stays empty. It is written into the config only on the merge path (a `KERNEL_VARIANT` build), where the variant's own `CONFIG_LOCALVERSION` comes after it and wins. A stock X5H build takes `defconfig`'s value.
+- **KERNEL_LOCALVERSION**: Suffix appended to `uname -r`, `-rcarx5h-ironhide` by default (release `6.12.80-rcarx5h-ironhide`). A `KERNEL_VARIANT` fragment that sets its own `CONFIG_LOCALVERSION` overrides it.
 - **KERNEL_VARIANT**: Optional kernel variant (see above). Commented out.
 
 Paths, all optional. They are commented out in `config.ini` because the file is

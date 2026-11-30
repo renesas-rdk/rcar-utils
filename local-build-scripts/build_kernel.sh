@@ -117,11 +117,10 @@ mk_config_merged() {
 	merged="$(mktemp -t rcar-merged-config.XXXXXX)"
 	cat "${inputs[@]}" > "${merged}"
 	# Last assignment wins, so pin the local version here. "-" not ":-": an
-	# explicitly empty KERNEL_LOCALVERSION (X5H's real defconfig value) must
-	# stay empty.
+	# explicitly empty KERNEL_LOCALVERSION gives the bare <version> release.
 	{
 		echo "CONFIG_LOCALVERSION_AUTO=n"
-		echo "CONFIG_LOCALVERSION=\"${KERNEL_LOCALVERSION--arm64-renesas}\""
+		echo "CONFIG_LOCALVERSION=\"${KERNEL_LOCALVERSION--rcarx5h-ironhide}\""
 	} >> "${merged}"
 	# The variant fragment goes last of all: it is meant to override the board
 	# configuration, and its CONFIG_LOCALVERSION has to beat the one just
