@@ -312,8 +312,12 @@ warn_if_other_branch() {
 	local branch
 	# No .git here: not a clone (a .git higher up belongs to rcar-utils).
 	[ -e "${KERNEL_DIR}/.git" ] || return 0
+	if [ -n "${KERNEL_REV}" ]; then
+		warn_if_other_rev
+		return
+	fi
 	branch="$(git -C "${KERNEL_DIR}" rev-parse --abbrev-ref HEAD 2>/dev/null)" || return 0
-	[ "${branch}" = "${KERNEL_BRANCH}" ] && return 0
+	[ "${branch}" = "${KERNEL_BRANCH:-}" ] && return 0
 	if [ "${branch}" = "HEAD" ]; then
 		branch="detached HEAD $(git -C "${KERNEL_DIR}" rev-parse --short HEAD)"
 	fi
@@ -321,7 +325,23 @@ warn_if_other_branch() {
 	echo '|  WARNING: kernel tree on another branch    |'
 	echo '|============================================|'
 	echo "  ${KERNEL_DIR} is on:  ${branch}"
-	echo "  config.ini KERNEL_BRANCH: ${KERNEL_BRANCH}"
+	echo "  config.ini KERNEL_BRANCH: ${KERNEL_BRANCH:-}"
+	echo "  The kernel is built from what is checked out. To switch, see"
+	echo "  'Switching an existing linux-sh' in local-build-scripts/README.md."
+}
+
+# Warn when the kernel tree is not checked out at KERNEL_REV
+warn_if_other_rev() {
+	local head want
+	head="$(git -C "${KERNEL_DIR}" rev-parse HEAD 2>/dev/null)" || return 0
+	want="$(git -C "${KERNEL_DIR}" rev-parse --verify -q "${KERNEL_REV}^{commit}")"
+	[ "${head}" = "${want}" ] && return 0
+	echo '|============================================|'
+	echo '|  WARNING: kernel tree on another commit    |'
+	echo '|============================================|'
+	echo "  ${KERNEL_DIR} is at:  ${head}"
+	echo "  config.ini KERNEL_REV: ${KERNEL_REV}"
+	[ -n "${want}" ] || echo "  KERNEL_REV is not in this clone."
 	echo "  The kernel is built from what is checked out. To switch, see"
 	echo "  'Switching an existing linux-sh' in local-build-scripts/README.md."
 }

@@ -248,25 +248,28 @@ about to use and asks before cloning:
 ```
 No kernel source found at <rcar-utils>/workspace/linux-sh.
   repository: https://github.com/renesas-rdk/linux-sh.git
-  branch:     ubuntu/rcar-v4h-sh
+  branch:     ubuntu/rcar-v4h-sh-v6.18.54
+  commit:     4f061004ee3d297cded3ee6ca1a40094bd7f65a8
 Clone it now? [y/N]
 ```
 
 #### Switching an existing linux-sh
 
-An existing `workspace/linux-sh/` is used as it is, whatever branch it has checked out.
-When that is not `KERNEL_BRANCH` the kernel build prints a warning (an older
-branch builds an older kernel with the same `-rcarv4h-sh` suffix). A clone
-made with `--single-branch` only knows its own branch, so add the new one
-first:
+An existing `workspace/linux-sh/` is used as it is, whatever it has checked out.
+When `HEAD` is not `KERNEL_REV` (or, with `KERNEL_REV` commented out, the branch
+is not `KERNEL_BRANCH`) the kernel build prints a warning (an older tree builds
+an older kernel with the same `-rcarv4h-sh` suffix). A clone made with
+`--single-branch` only knows its own branch, so add the new one first:
 
 ```bash
-cd linux-sh
-BRANCH=ubuntu/rcar-v4h-sh
+BRANCH=$(cd local-build-scripts && source ./config.ini && echo "$KERNEL_BRANCH")
+REV=$(cd local-build-scripts && source ./config.ini && echo "${KERNEL_REV:-}")
+cd workspace/linux-sh
 git remote set-branches --add origin "$BRANCH"
 git fetch origin "$BRANCH"
 git checkout -b "$BRANCH" "origin/$BRANCH"
-cd ..
+[ -z "$REV" ] || git checkout --detach "$REV"
+cd ../..
 ./scripts/rcar-driver.sh build kernel defconfig    # .config from the new branch
 ```
 
@@ -285,6 +288,8 @@ a single run: `KERNEL_MODULES_OUTPUT_DIR=/tmp/mods ./main_build.sh kernel module
 
 - **KERNEL_DIR**: Kernel source tree. Defaults to `<rcar-utils>/workspace/linux-sh`.
 - **KERNEL_URL** / **KERNEL_BRANCH**: Repository and branch used when the kernel source has to be cloned.
+- **KERNEL_REV**: Commit on `KERNEL_BRANCH` checked out after the clone. Commented out = branch tip.
+  On an existing tree the kernel build warns when `HEAD` is not this commit.
 - **WORKSPACE_DIR**: Parent of every output directory. Defaults to `<rcar-utils>/workspace`. Set it to move all of them at once.
 - **KERNEL_MODULES_OUTPUT_DIR**, **EXT_MODULES_SRC_DIR**, **TFA_SRC_DIR**, **INITRAMFS_SRC_DIR**, **FIT_OUTPUT_DIR**, **IPL_OUTPUT_DIR**, **DOWNLOAD_DIR**: One output directory each, all under `WORKSPACE_DIR` by default.
 

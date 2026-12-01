@@ -137,8 +137,7 @@ RCAR_UTILS_DIR="$(cd "${COMMON_SH_DIR}/.." && pwd)"
 
 # Kernel source tree. Cloned on demand by ensure_kernel_dir().
 KERNEL_DIR="${KERNEL_DIR:-${RCAR_UTILS_DIR}/workspace/linux-sh}"
-KERNEL_URL="${KERNEL_URL:-https://github.com/renesas-rdk/linux-sh.git}"
-KERNEL_BRANCH="${KERNEL_BRANCH:-ubuntu/rcar-v4h-sh-v6.18.54-2026-09-28}"
+KERNEL_REV="${KERNEL_REV:-}"
 
 # Build outputs and the sources the scripts clone themselves. Ignored by git.
 WORKSPACE_DIR="${WORKSPACE_DIR:-${RCAR_UTILS_DIR}/workspace}"
@@ -167,6 +166,12 @@ ensure_kernel_dir() {
 		return 0
 	fi
 
+	# Only a clone needs them; an existing KERNEL_DIR works without.
+	if [ -z "${KERNEL_URL:-}" ] || [ -z "${KERNEL_BRANCH:-}" ]; then
+		echo "Error: KERNEL_URL and KERNEL_BRANCH must be set in config.ini to clone the kernel."
+		return 1
+	fi
+
 	if [ -d "${KERNEL_DIR}" ] && [ -n "$(ls -A "${KERNEL_DIR}" 2>/dev/null)" ]; then
 		echo "Error: ${KERNEL_DIR} exists but is not a kernel source tree"
 		echo "       (no Makefile, or no arch/arm64 directory)."
@@ -178,6 +183,7 @@ ensure_kernel_dir() {
 	echo "No kernel source found at ${KERNEL_DIR}."
 	echo "  repository: ${KERNEL_URL}"
 	echo "  branch:     ${KERNEL_BRANCH}"
+	[ -n "${KERNEL_REV}" ] && echo "  commit:     ${KERNEL_REV}"
 
 	# A prompt that nobody can answer would hang a CI job or a build started
 	# from a script, so only ask when there is a terminal to ask on.
@@ -186,6 +192,8 @@ ensure_kernel_dir() {
 		echo "       Run this once:"
 		echo "         git clone --single-branch --branch ${KERNEL_BRANCH} \\"
 		echo "             ${KERNEL_URL} ${KERNEL_DIR}"
+		[ -n "${KERNEL_REV}" ] &&
+			echo "         git -C ${KERNEL_DIR} checkout --detach ${KERNEL_REV}"
 		echo "       or set KERNEL_DIR in config.ini to an existing tree."
 		return 1
 	fi
@@ -202,6 +210,9 @@ ensure_kernel_dir() {
 	mkdir -p "$(dirname "${KERNEL_DIR}")" || return 1
 	git clone --single-branch --branch "${KERNEL_BRANCH}" \
 		"${KERNEL_URL}" "${KERNEL_DIR}" || return 1
+	if [ -n "${KERNEL_REV}" ]; then
+		git -C "${KERNEL_DIR}" checkout -q --detach "${KERNEL_REV}" || return 1
+	fi
 
 	if ! kernel_dir_is_valid; then
 		echo "Error: ${KERNEL_DIR} was cloned but does not look like a kernel tree."

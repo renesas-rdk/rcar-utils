@@ -118,7 +118,9 @@ agent running non-interactively gets an error, not a clone. Pre-clone it:
 ```bash
 BRANCH=$(cd local-build-scripts && source ./config.ini && echo "$KERNEL_BRANCH")
 git clone --single-branch --branch "$BRANCH" \
-    https://github.com/renesas-rdk/linux-sh.git linux-sh
+    https://github.com/renesas-rdk/linux-sh.git workspace/linux-sh
+REV=$(cd local-build-scripts && source ./config.ini && echo "${KERNEL_REV:-}")
+[ -z "$REV" ] || git -C workspace/linux-sh checkout --detach "$REV"
 ```
 
 An existing `workspace/linux-sh/` on another branch is still used; the kernel build only

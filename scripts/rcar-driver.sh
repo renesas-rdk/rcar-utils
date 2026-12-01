@@ -50,20 +50,40 @@ bad()  { printf '  \033[31mFAIL\033[0m  %s\n' "$*"; FAIL=$((FAIL + 1)); }
 note() { printf '        %s\n' "$*"; }
 head_() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 
-# KERNEL_BRANCH as the build scripts see it (config.ini, then the common.sh default).
-config_kernel_branch() {
+# Value of one config.ini variable as the build scripts see it (e.g. KERNEL_BRANCH).
+config_var() {
 	(
 		cd "${SCRIPTS_DIR}" || exit 1
 		source ./config.ini
 		source ./common.sh
-		echo "${KERNEL_BRANCH}"
+		echo "${!1:-}"
 	)
 }
 
-# Note the branch of the kernel tree; a warning when it is not KERNEL_BRANCH.
+# Note the commit of the kernel tree; a warning when it is not KERNEL_REV.
+note_kernel_rev() {
+	local rev="$1" have want
+	have=$(git -C "${KERNEL_DIR}" rev-parse HEAD 2>/dev/null) || return 0
+	want=$(git -C "${KERNEL_DIR}" rev-parse --verify -q "${rev}^{commit}")
+	if [ "$have" = "$want" ]; then
+		note "commit ${have}"
+	else
+		note "WARNING: kernel tree is at '${have}', config.ini KERNEL_REV is '${rev}'"
+		[ -n "$want" ] || note "KERNEL_REV is not in this clone"
+		note "See 'Switching an existing linux-sh' in local-build-scripts/README.md"
+	fi
+}
+
+# Note the branch (or KERNEL_REV commit) of the kernel tree; warn on mismatch.
 note_kernel_branch() {
-	local want="$1" have
+	local want have rev
 	[ -e "${KERNEL_DIR}/.git" ] || return 0
+	rev=$(config_var KERNEL_REV)
+	if [ -n "$rev" ]; then
+		note_kernel_rev "$rev"
+		return
+	fi
+	want=$(config_var KERNEL_BRANCH)
 	have=$(git -C "${KERNEL_DIR}" rev-parse --abbrev-ref HEAD 2>/dev/null)
 	if [ "$have" = "$want" ]; then
 		note "branch ${have}"
@@ -101,12 +121,15 @@ do_preflight() {
 	head_ "Sources"
 	if [ -f "${KERNEL_DIR}/Makefile" ] && [ -d "${KERNEL_DIR}/arch/arm64" ]; then
 		ok "kernel source at ${KERNEL_DIR}"
-		note_kernel_branch "$(config_kernel_branch)"
+		note_kernel_branch
 	else
+		local rev
+		rev=$(config_var KERNEL_REV)
 		bad "no kernel source at ${KERNEL_DIR}"
 		note "The build only offers to clone it when stdin is a TTY. Non-interactively:"
-		note "  git clone --single-branch --branch $(config_kernel_branch) \\"
-		note "      https://github.com/renesas-rdk/linux-sh.git ${KERNEL_DIR}"
+		note "  git clone --single-branch --branch $(config_var KERNEL_BRANCH) \\"
+		note "      $(config_var KERNEL_URL) ${KERNEL_DIR}"
+		[ -z "$rev" ] || note "  git -C ${KERNEL_DIR} checkout --detach ${rev}"
 	fi
 }
 
