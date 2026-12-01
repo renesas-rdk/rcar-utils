@@ -8,19 +8,19 @@ after `load … /boot/fitImage` and `source ${loadaddr}:script`.
 The board's U-Boot environment must enter through commands equivalent to:
 
 ```
-autoconf_mmc=setenv bootargs "rw root=/dev/mmcblk0p1 rootwait" && load mmc 0:1 ${loadaddr} /boot/fitImage && source ${loadaddr}:script
-autoconf_nvme=pci e && nvme scan && setenv bootargs "rw root=/dev/nvme0n1p1 rootwait" && load nvme 0:1 ${loadaddr} /boot/fitImage && source ${loadaddr}:script
-autoconf_usb=pci e && usb start && setenv bootargs "rw root=/dev/sda1 rootwait" && load usb 0:1 ${loadaddr} /boot/fitImage && source ${loadaddr}:script
+load_uenv=load ${uenv_dev} ${loadaddr} /boot/uEnv.txt && env import -t -r ${loadaddr} ${filesize}
+autoconf_mmc=setenv bootargs "rw root=/dev/mmcblk0p1 rootwait" && setenv uenv_dev "mmc 0:1"; run load_uenv; load mmc 0:1 ${loadaddr} /boot/fitImage && source ${loadaddr}:script
+autoconf_nvme=pci e && nvme scan && setenv bootargs "rw root=/dev/nvme0n1p1 rootwait" && setenv uenv_dev "nvme 0:1"; run load_uenv; load nvme 0:1 ${loadaddr} /boot/fitImage && source ${loadaddr}:script
+autoconf_usb=pci e && usb start && setenv bootargs "rw root=/dev/sda1 rootwait" && setenv uenv_dev "usb 0:1"; run load_uenv; load usb 0:1 ${loadaddr} /boot/fitImage && source ${loadaddr}:script
 ```
 
 So on entry the script can rely on: `${loadaddr}` set, `${bootargs}` set with a
 `root=/dev/…`, fitImage already in RAM. Always **partition 1**, always
 `/boot/fitImage`.
 
-There is also a fixed fallback in `mmc_boot.cfg`:
-`CONFIG_BOOTCOMMAND="load mmc 0:1 0x58000000 /boot/fitImage && bootm 0x58000000"`
-— that path runs `bootm` with **no configuration string**, so it takes the FIT
-default (`default = "default"`) and applies no overlays.
+`mmc_boot.cfg` sets `CONFIG_BOOTCOMMAND="run autoconf_mmc"`, so a board with
+the default environment boots through `autoconf_mmc`: it imports
+`/boot/uEnv.txt` when present, then sources this script.
 
 ## The shared chip-ID reader
 
