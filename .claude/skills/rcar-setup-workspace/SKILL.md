@@ -1,6 +1,6 @@
 ---
 name: rcar-setup-workspace
-description: Prepare a machine to build rcar-utils for the R-Car V4H Sparrow Hawk — install host packages, clone the linux-sh kernel source, and run a toolchain preflight. Use on a fresh container/host or when a build fails on a missing tool. Do NOT use for building, kernel config edits, or deploying to the board.
+description: Prepare a machine to build rcar-utils for the R-Car V4H Sparrow Hawk. Installs host packages, clones the linux-sh kernel source, and runs a toolchain preflight. Use on a fresh container/host or when a build fails on a missing tool. Do NOT use for building, kernel config edits, or deploying to the board.
 license: "Apache-2.0"
 metadata:
   data-classification: public
@@ -43,18 +43,26 @@ Two of these are easy to miss and neither fails loudly:
 - **`device-tree-compiler`** provides `fdtoverlay`, which is how overlays are
   validated. Without it both `preflight` and `verify` fail.
 
-The list in `local-build-scripts/README.md` omits `device-tree-compiler`.
+The `ipl` target needs the `uboot` packages plus `unzip`; `build ipl` refuses
+to start without them.
 
 ### 2. Kernel source
 
-`linux-sh/` is gitignored and cloned on demand — but the build only offers to
+`workspace/linux-sh/` is gitignored and cloned on demand, but the build only offers to
 clone **when stdin is a TTY**. Non-interactively it prints the command and
 exits 1 (`common.sh` checks `[ ! -t 0 ]`). Pre-clone it once:
 
 ```bash
-git clone --single-branch --branch ubuntu/rcar-v4h-sh \
-    https://github.com/renesas-rdk/linux-sh.git linux-sh
+BRANCH=$(cd local-build-scripts && source ./config.ini && echo "$KERNEL_BRANCH")
+git clone --single-branch --branch "$BRANCH" \
+    https://github.com/renesas-rdk/linux-sh.git workspace/linux-sh
+REV=$(cd local-build-scripts && source ./config.ini && echo "${KERNEL_REV:-}")
+[ -z "$REV" ] || git -C workspace/linux-sh checkout --detach "$REV"
 ```
+
+An existing `workspace/linux-sh/` on another branch is still used (the kernel build and
+`preflight` only warn). Switch it as in "Switching an existing linux-sh" in
+`local-build-scripts/README.md`.
 
 To build against a tree you already have, set `KERNEL_DIR` per run or uncomment
 it in `config.ini`.
@@ -87,11 +95,11 @@ workspace. Warm rebuild time depends mostly on the external modules.
 
 | Symptom | Fix |
 |---|---|
-| `Error: not running interactively, so the source cannot be cloned here` | Pre-clone `linux-sh/` (step 2) |
+| `Error: not running interactively, so the source cannot be cloned here` | Pre-clone `workspace/linux-sh/` (step 2) |
 | `preflight` says `depmod not found` | `sudo apt-get install -y kmod`; check `/usr/sbin` is on `PATH` |
 | `preflight` says `fdtoverlay not found` | `sudo apt-get install -y device-tree-compiler` |
 | `Error: 'mkimage' not found` | `sudo apt-get install -y u-boot-tools` |
-| `<dir> exists but is not a kernel source tree` | `linux-sh/` is non-empty but has no `Makefile` + `arch/arm64`; remove or point `KERNEL_DIR` elsewhere |
+| `<dir> exists but is not a kernel source tree` | `workspace/linux-sh/` is non-empty but has no `Makefile` + `arch/arm64`; remove or point `KERNEL_DIR` elsewhere |
 
 ## Next
 

@@ -89,6 +89,9 @@ kernel_setup() {
 	# appends it when LOCALVERSION is unset in the environment, so an empty
 	# value is enough - no .scmversion needed.
 	export LOCALVERSION=""
+	# "Linux version ... (user@host)": fixed identity instead of whoever/wherever built it.
+	export KBUILD_BUILD_USER="${KBUILD_BUILD_USER:-ubuntu}"
+	export KBUILD_BUILD_HOST="${KBUILD_BUILD_HOST:-rcarv4h-sh}"
 }
 
 # Concatenate the defconfig and the platform fragment and let kconfig fill in
@@ -110,7 +113,7 @@ mk_config_merged() {
 	# Last assignment wins, so pin the local version here.
 	{
 		echo "CONFIG_LOCALVERSION_AUTO=n"
-		echo "CONFIG_LOCALVERSION=\"${KERNEL_LOCALVERSION:--arm64-renesas}\""
+		echo "CONFIG_LOCALVERSION=\"${KERNEL_LOCALVERSION:--rcarv4h-sh}\""
 	} >> "${merged}"
 	# The variant fragment goes last of all: it is meant to override the board
 	# configuration, and its CONFIG_LOCALVERSION has to beat the one just
@@ -131,11 +134,19 @@ mk_config_merged() {
 	fi
 }
 
+# Print the release the configured kernel will have: version + CONFIG_LOCALVERSION.
+show_release() {
+	local localversion
+	localversion="$(grep '^CONFIG_LOCALVERSION=' .config | cut -d'"' -f2)"
+	echo "Kernel release: $(make -s kernelversion)${localversion}${LOCALVERSION:-}"
+}
+
 mk_image() {
 	echo '|============================================|'
 	echo '|          Build IMAGE ARM64 RENESAS         |'
 	echo '|============================================|'
 	make -j"$(nproc)" Image || exit 1
+	echo "Built kernel release: $(cat include/config/kernel.release)"
 }
 
 mk_dtbs() {
@@ -172,6 +183,7 @@ config_generate() {
 		make "${DEFCONFIG}" || exit 1
 	fi
 	cp .config "${CONFIG_STAMP}" || exit 1
+	show_release
 }
 
 # True when .config holds something other than what this script generated - a
@@ -210,6 +222,7 @@ mk_defconfig() {
 	echo "Run './main_build.sh kernel defconfig' to discard it and start again"
 	echo "from ${DEFCONFIG}."
 	make olddefconfig || exit 1
+	show_release
 }
 
 # Asking for "defconfig" explicitly means starting again from the tracked
@@ -294,11 +307,51 @@ mk_modules_install() {
 	echo "Installed kernel modules to ${KERNEL_MODULES_OUTPUT_DIR}"
 }
 
+# Warn when the kernel tree is a git checkout of another branch than KERNEL_BRANCH
+warn_if_other_branch() {
+	local branch
+	# No .git here: not a clone (a .git higher up belongs to rcar-utils).
+	[ -e "${KERNEL_DIR}/.git" ] || return 0
+	if [ -n "${KERNEL_REV}" ]; then
+		warn_if_other_rev
+		return
+	fi
+	branch="$(git -C "${KERNEL_DIR}" rev-parse --abbrev-ref HEAD 2>/dev/null)" || return 0
+	[ "${branch}" = "${KERNEL_BRANCH:-}" ] && return 0
+	if [ "${branch}" = "HEAD" ]; then
+		branch="detached HEAD $(git -C "${KERNEL_DIR}" rev-parse --short HEAD)"
+	fi
+	echo '|============================================|'
+	echo '|  WARNING: kernel tree on another branch    |'
+	echo '|============================================|'
+	echo "  ${KERNEL_DIR} is on:  ${branch}"
+	echo "  config.ini KERNEL_BRANCH: ${KERNEL_BRANCH:-}"
+	echo "  The kernel is built from what is checked out. To switch, see"
+	echo "  'Switching an existing linux-sh' in local-build-scripts/README.md."
+}
+
+# Warn when the kernel tree is not checked out at KERNEL_REV
+warn_if_other_rev() {
+	local head want
+	head="$(git -C "${KERNEL_DIR}" rev-parse HEAD 2>/dev/null)" || return 0
+	want="$(git -C "${KERNEL_DIR}" rev-parse --verify -q "${KERNEL_REV}^{commit}")"
+	[ "${head}" = "${want}" ] && return 0
+	echo '|============================================|'
+	echo '|  WARNING: kernel tree on another commit    |'
+	echo '|============================================|'
+	echo "  ${KERNEL_DIR} is at:  ${head}"
+	echo "  config.ini KERNEL_REV: ${KERNEL_REV}"
+	[ -n "${want}" ] || echo "  KERNEL_REV is not in this clone."
+	echo "  The kernel is built from what is checked out. To switch, see"
+	echo "  'Switching an existing linux-sh' in local-build-scripts/README.md."
+}
+
 # Main Linux Kernel build
 cmd="${1:-}"
 ensure_kernel_dir || exit 1
 echo "Starting the kernel build at ${KERNEL_DIR}"
 cd "${KERNEL_DIR}" || exit 1
+warn_if_other_branch
 
 case ${cmd} in
 	'clean')

@@ -29,14 +29,18 @@ SCRIPTS_DIR="${RCAR_UTILS_DIR}/local-build-scripts"
 
 # Honour the same overrides the build scripts take, so a driver run follows a
 # build that was pointed somewhere else.
-KERNEL_DIR="${KERNEL_DIR:-${RCAR_UTILS_DIR}/linux-sh}"
+KERNEL_DIR="${KERNEL_DIR:-${RCAR_UTILS_DIR}/workspace/linux-sh}"
 WORKSPACE_DIR="${WORKSPACE_DIR:-${RCAR_UTILS_DIR}/workspace}"
 FIT_OUTPUT_DIR="${FIT_OUTPUT_DIR:-${WORKSPACE_DIR}/fitimage}"
+UBOOT_OUTPUT_DIR="${UBOOT_OUTPUT_DIR:-${WORKSPACE_DIR}/u-boot-release}"
+IPL_OUTPUT_DIR="${IPL_OUTPUT_DIR:-${WORKSPACE_DIR}/ipl-burning}"
 KERNEL_MODULES_OUTPUT_DIR="${KERNEL_MODULES_OUTPUT_DIR:-${WORKSPACE_DIR}/kernel-modules}"
 TFA_SRC_DIR="${TFA_SRC_DIR:-${WORKSPACE_DIR}/arm-trusted-firmware}"
 TFA_OUTPUT_DIR="${TFA_OUTPUT_DIR:-${TFA_SRC_DIR}/release}"
 
 BOARD_DTB="r8a779g3-sparrow-hawk"
+# GPU firmware installed by "ext-modules install" (RGX_BVNC of build_ext_modules.sh).
+GPU_FW="rgx.fw.30.3.408.101"
 
 PASS=0
 FAIL=0
@@ -45,6 +49,49 @@ ok()   { printf '  \033[32mok\033[0m    %s\n' "$*"; PASS=$((PASS + 1)); }
 bad()  { printf '  \033[31mFAIL\033[0m  %s\n' "$*"; FAIL=$((FAIL + 1)); }
 note() { printf '        %s\n' "$*"; }
 head_() { printf '\n\033[1m%s\033[0m\n' "$*"; }
+
+# Value of one config.ini variable as the build scripts see it (e.g. KERNEL_BRANCH).
+config_var() {
+	(
+		cd "${SCRIPTS_DIR}" || exit 1
+		source ./config.ini
+		source ./common.sh
+		echo "${!1:-}"
+	)
+}
+
+# Note the commit of the kernel tree; a warning when it is not KERNEL_REV.
+note_kernel_rev() {
+	local rev="$1" have want
+	have=$(git -C "${KERNEL_DIR}" rev-parse HEAD 2>/dev/null) || return 0
+	want=$(git -C "${KERNEL_DIR}" rev-parse --verify -q "${rev}^{commit}")
+	if [ "$have" = "$want" ]; then
+		note "commit ${have}"
+	else
+		note "WARNING: kernel tree is at '${have}', config.ini KERNEL_REV is '${rev}'"
+		[ -n "$want" ] || note "KERNEL_REV is not in this clone"
+		note "See 'Switching an existing linux-sh' in local-build-scripts/README.md"
+	fi
+}
+
+# Note the branch (or KERNEL_REV commit) of the kernel tree; warn on mismatch.
+note_kernel_branch() {
+	local want have rev
+	[ -e "${KERNEL_DIR}/.git" ] || return 0
+	rev=$(config_var KERNEL_REV)
+	if [ -n "$rev" ]; then
+		note_kernel_rev "$rev"
+		return
+	fi
+	want=$(config_var KERNEL_BRANCH)
+	have=$(git -C "${KERNEL_DIR}" rev-parse --abbrev-ref HEAD 2>/dev/null)
+	if [ "$have" = "$want" ]; then
+		note "branch ${have}"
+	else
+		note "WARNING: kernel tree is on '${have}', config.ini expects '${want}'"
+		note "See 'Switching an existing linux-sh' in local-build-scripts/README.md"
+	fi
+}
 
 #-----------------------------------------------------------------------------
 # preflight
@@ -74,11 +121,15 @@ do_preflight() {
 	head_ "Sources"
 	if [ -f "${KERNEL_DIR}/Makefile" ] && [ -d "${KERNEL_DIR}/arch/arm64" ]; then
 		ok "kernel source at ${KERNEL_DIR}"
+		note_kernel_branch
 	else
+		local rev
+		rev=$(config_var KERNEL_REV)
 		bad "no kernel source at ${KERNEL_DIR}"
 		note "The build only offers to clone it when stdin is a TTY. Non-interactively:"
-		note "  git clone --single-branch --branch ubuntu/rcar-v4h-sh \\"
-		note "      https://github.com/renesas-rdk/linux-sh.git ${KERNEL_DIR}"
+		note "  git clone --single-branch --branch $(config_var KERNEL_BRANCH) \\"
+		note "      $(config_var KERNEL_URL) ${KERNEL_DIR}"
+		[ -z "$rev" ] || note "  git -C ${KERNEL_DIR} checkout --detach ${rev}"
 	fi
 }
 
@@ -92,7 +143,7 @@ do_preflight() {
 do_build() {
 	if [ $# -lt 2 ]; then
 		echo "usage: rcar-driver.sh build <target> <sub_command>" >&2
-		echo "  targets: kernel ext-modules bl31 initramfs fitimage" >&2
+		echo "  targets: kernel ext-modules bl31 initramfs fitimage uboot ipl" >&2
 		return 2
 	fi
 	head_ "Build: $1 $2"
@@ -285,6 +336,14 @@ verify_modules() {
 	else
 		bad "usr/lib/firmware/rcar_gen4_pcie.bin missing from the module tree"
 	fi
+
+	# pvrsrvkm does not start without the firmware of its own GLES release.
+	if [ -f "${KERNEL_MODULES_OUTPUT_DIR}/usr/lib/firmware/${GPU_FW}" ]; then
+		ok "GPU firmware ${GPU_FW} staged with the modules"
+	else
+		bad "usr/lib/firmware/${GPU_FW} missing from the module tree"
+		note "run: rcar-driver.sh build ext-modules install"
+	fi
 }
 
 verify_initramfs() {
@@ -315,6 +374,122 @@ verify_initramfs() {
 	done
 }
 
+verify_ipl() {
+	head_ "IPL burning package"
+	local out="${IPL_OUTPUT_DIR}"
+	if [ ! -d "$out" ]; then
+		note "no IPL package built (only needed to write the board's QSPI flash)"
+		return
+	fi
+
+	local f missing=0
+	for f in burn.py ipl_burning.py ipl_burning.json run.sh run.bat flash.bin \
+	         Flash_writer_sparrow_hawk_CR52.mot rcar_gen4_pcie.bin LICENSE-index.txt \
+	         License/LICENSE.MIT License/LICENSE.BSD-3-Clause \
+	         License/LICENCE.r8a779g_pcie_phy License/u-boot_licenses/README \
+	         License/u-boot_licenses/generic_GPL-2.0-or-later \
+	         python-embed-amd64/python.exe python-embed-amd64/get-pip.py; do
+		if [ ! -f "${out}/${f}" ]; then
+			bad "missing ${f}"
+			missing=1
+		fi
+	done
+	[ "$missing" -eq 0 ] && ok "all package files present"
+
+	local flash="${out}/flash.bin"
+	if [ ! -f "$flash" ]; then
+		note "run: rcar-driver.sh build ipl all"
+		return
+	fi
+
+	# The burning tool writes the PCIe firmware at 0x300000, right after this.
+	local size
+	size=$(stat -c%s "$flash")
+	if [ "$size" -le $((0x300000)) ]; then
+		ok "flash.bin stays below the PCIe firmware at 0x300000 (${size} bytes)"
+	else
+		bad "flash.bin is ${size} bytes and overlaps the PCIe firmware at 0x300000"
+	fi
+
+	# Installing the package is a separate step from building U-Boot, so an
+	# interrupted build can leave the previous flash.bin in place.
+	local built="${UBOOT_OUTPUT_DIR}/flash.bin"
+	if [ -f "$built" ]; then
+		if cmp -s "$built" "$flash"; then
+			ok "flash.bin is the current U-Boot build"
+		else
+			bad "flash.bin differs from the U-Boot build at ${built}"
+			note "run: rcar-driver.sh build ipl all"
+		fi
+	fi
+
+	# CONFIG_SYS_SPI_U_BOOT_OFFS: SPL loads this FIT, so without it the board
+	# stops after SPL. Nothing else looks inside flash.bin before it is written.
+	local tmp listing n
+	tmp=$(mktemp)
+	tail -c +$((0x80001)) "$flash" > "$tmp"
+	if listing=$(mkimage -l "$tmp" 2>&1); then
+		for n in uboot fdt-1; do
+			if grep -q "($n)" <<<"$listing"; then
+				ok "U-Boot FIT at 0x80000 has image node ${n}"
+			else
+				bad "U-Boot FIT at 0x80000 has no image node ${n}"
+			fi
+		done
+	else
+		bad "no parseable U-Boot FIT at offset 0x80000 of flash.bin"
+	fi
+	rm -f "$tmp"
+
+	# A board flashed without this environment has no way to find the fitImage,
+	# and U-Boot builds fine without it.
+	local v
+	for v in 'bootcmd=' 'autoconf_mmc=' 'renesas_rcar_gen4_load_firmware='; do
+		if grep -aqF "$v" "$flash"; then
+			ok "environment has ${v%%=*}"
+		else
+			bad "environment has no ${v%%=*}; flash.bin would not boot the board"
+		fi
+	done
+
+	# Without the hook, /boot/uEnv.txt is ignored without any message at boot.
+	local d
+	if ! grep -aqF 'load_uenv=' "$flash"; then
+		bad "environment has no load_uenv; /boot/uEnv.txt would be ignored"
+	fi
+	for d in mmc nvme usb; do
+		if LC_ALL=C grep -aqE "autoconf_${d}=[^[:cntrl:]]*run load_uenv" "$flash"; then
+			ok "autoconf_${d} reads /boot/uEnv.txt"
+		else
+			bad "autoconf_${d} does not run load_uenv; /boot/uEnv.txt would be ignored"
+		fi
+	done
+
+	# U-Boot reads a fixed 0x8000 bytes (set_pcie_firmware_info).
+	local fw="${out}/rcar_gen4_pcie.bin" want
+	want=$(sed -n 's/^PCIE_FW_SHA256=//p' "${SCRIPTS_DIR}/config.ini")
+	if [ -f "$fw" ]; then
+		if [ "$(sha256sum "$fw" | cut -d' ' -f1)" = "$want" ]; then
+			ok "PCIe firmware matches the pinned checksum"
+		else
+			bad "rcar_gen4_pcie.bin does not match PCIE_FW_SHA256"
+		fi
+		if [ "$(stat -c%s "$fw")" -eq $((0x8000)) ]; then
+			ok "PCIe firmware is the 0x8000 bytes U-Boot reads"
+		else
+			bad "rcar_gen4_pcie.bin is not 0x8000 bytes"
+		fi
+	fi
+
+	# run.bat cannot install pip without "import site" enabled. The ._pth comes
+	# from a Windows zip, so its lines end in CRLF.
+	if grep -q '^import site' "${out}"/python-embed-amd64/*._pth 2>/dev/null; then
+		ok "embedded Python has site enabled"
+	else
+		bad "embedded Python ._pth does not enable site; run.bat cannot install pip"
+	fi
+}
+
 verify_bl31() {
 	head_ "ARM Trusted Firmware"
 	local bl31="${FIT_OUTPUT_DIR}/bl31-sparrow-hawk.bin"
@@ -333,6 +508,7 @@ do_verify() {
 	verify_modules
 	verify_initramfs
 	verify_bl31
+	verify_ipl
 
 	head_ "Result"
 	printf '  %d passed, %d failed\n\n' "$PASS" "$FAIL"
