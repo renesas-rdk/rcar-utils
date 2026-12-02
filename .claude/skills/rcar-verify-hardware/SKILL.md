@@ -60,7 +60,7 @@ a camera in after boot changes nothing in the running DT.
 | A **new** overlay for hardware not supported before | **Always.** This is the case the gate exists for |
 | `camera-j{1,2}-imx{219,462,708}` | Yes. Ask which module, on which connector (J1 / J2) |
 | `rpi-display-2-{5,7}in`, `ws-display-13in`, `olimex-dsi-hdmi` | Yes. Ask which panel, on J4 |
-| `fan-argon40` | Yes. The HAT must be fitted **and** `fan=argon40` set in the U-Boot env |
+| `fan-argon40` | Yes. The HAT must be fitted; it is autodetected unless `fan=pwm` is set |
 | `fan-pwm` | Yes. The fan must be wired to the PWM header **and** `fan=pwm` set in the U-Boot env |
 | `uio` | No. It is always applied and has no external hardware |
 | A base-DTS-only change (`r8a779g3-sparrow-hawk.dts`) | No, unless the change describes something external |
@@ -152,8 +152,8 @@ I2C probes hit, and what chip ID `imx708_read_id` read back. When `bootconf` is
 missing an overlay you expected, the console shows whether U-Boot saw the device.
 
 **A name missing from `bootconf` is not always a fault.** A new overlay has no
-detection until someone writes it, and the fan overlays are opt-in, so
-neither is selected without `fan=` in the U-Boot environment. Before calling the
+detection until someone writes it, and `fan-pwm` is opt-in, so it is not
+selected without `fan=pwm` in the U-Boot environment or `/boot/uEnv.txt`. Before calling the
 detection broken, check what it can emit in *Detection mechanisms currently in
 use* in `rcar-customize-boot`. If the overlay is meant to be
 selected by hand, the user sets it at the U-Boot prompt and it lands in
@@ -385,9 +385,11 @@ depends on that confirmation.
   `cooling-levels`, `pulses-per-revolution`. Detect it by *value* in the
   running DT. The base has `cooling-levels = <0xff>` and no `pwms` property. The
   overlay sets `cooling-levels = <0 50 100 150 200 255>` and adds `pwms`.
-- **The fan overlays need `fan=` in the U-Boot environment.** Hardware alone
-  never selects them; `fan-argon40` needs *both* the env var and an I2C hit at
-  `3-001a`. Confirm the selection with `bootconf` (Check 1), not by guessing.
+- **Only `fan-pwm` needs `fan=` set.** `fan-argon40` is selected by an I2C
+  hit at `0x1a` on bus 3 alone, unless `fan=pwm` overrides it. Confirm the
+  selection with `bootconf` (Check 1), not by guessing. `3-001a` in Linux only
+  exists after the overlay is applied, so its absence does not prove the HAT
+  is missing; the U-Boot console line `Argon40 fan HAT is detected` does.
 - **An overlay can enable the I2C bus it lives on.** `camera-j2-*` does
   `&i2c2 { status = "okay" }`, so with no J2 camera the bus `i2c-2` does not
   appear in `/sys/bus/i2c/devices/` at all. Bus absence is a legitimate
@@ -418,7 +420,7 @@ depends on that confirmation.
 
 - **U-Boot's selection is observed, not inferred.** `/chosen/u-boot,bootconf`
   records it. It does *not* tell you **why** a name is missing: device absent,
-  autodetect does not know it, or the user never set `fan=`. The serial console
+  autodetect does not know it, or the user never set `fan=pwm`. The serial console
   answers that. Nothing in Linux does.
 - **Node presence and driver binding are not device function.** Only the user
   can confirm a camera produces a usable image or a panel shows a picture.

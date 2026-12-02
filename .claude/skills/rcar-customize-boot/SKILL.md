@@ -86,7 +86,7 @@ Then pick one of these three, ordered from least to most cost and risk:
 | Selection | Use when | Cost |
 |---|---|---|
 | `conf_append` at the U-Boot prompt | identification is impossible, one-off, or you are still bringing the overlay up | none; no rebuild, set per board |
-| env var + probe (the `fan` pattern) | the device is detectable but **optional even when present**, or its address collides with something else | small `boot.cmd` edit; user must `setenv` once |
+| env var + probe (the `fan=pwm` pattern) | the device is detectable but **optional even when present**, or its address collides with something else | small `boot.cmd` edit; user must `setenv` once |
 | full autodetect (the camera/display pattern) | the device can be identified reliably and should be selected on any board with no setup | `boot.cmd` edit + a new slot; every board runs the probe |
 
 ### Can it be autodetected?
@@ -247,14 +247,16 @@ Use the console when a name you expected is missing from `bootconf`.
 | RPi Touch Display 2 | `i2c dev 0` via mux `0x71` ch 7 | probe `0x45`, power on, probe `0x5d`, read `0x8047` | `0x41` means 7in, `0x42` means 5in |
 | Waveshare 13in | same | probe `0x41` | |
 | Olimex DSI-HDMI | same | `elif i2c probe 0x48` (LT8912B) | only when `0x45` absent |
-| Fan | `i2c dev 3` | `${fan}` env var **must** be set to `pwm`/`argon40`; argon40 also probes `0x1a` | no env var means no fan overlay |
+| Fan | `i2c dev 3` | `fan=pwm` selects `fan-pwm`; otherwise probe `0x1a` for the Argon40 HAT | no `fan` env and no HAT means no fan overlay |
 | Boot device | none | regex over `${bootargs}` `root=/dev/…` | non-`mmcblk` selects `#initramfs` |
 
 The IMX462 path is a **fallback, not a detection**. Any unrecognised sensor at
 `0x1a` is treated as IMX462.
 
-The fan is **opt-in**: `fan_conf` starts empty and `${fan}` is not set by the
-script, so a board with no `fan` env gets no fan overlay regardless of hardware.
+The Argon40 HAT is **autodetected**: with `${fan}` unset (or any value but
+`pwm`) the script probes `0x1a` on bus 3 and selects `fan-argon40` on a hit.
+The PWM-header fan cannot be detected, so it stays opt-in with `fan=pwm`,
+which also skips the Argon40 probe.
 
 ## Load addresses
 
@@ -283,9 +285,9 @@ grep -nE 'load|entry' workspace/fitimage/fit-image.its | head
 - **U-Boot shell is not POSIX sh.** `if`/`test`/`setexpr`/`itest.s` are U-Boot
   builtins with their own syntax. Bash habits do not apply, and there
   is no host-side syntax check, so a typo becomes a boot failure.
-- **`test "${fan}" -eq "pwm"`** uses numeric `-eq` on a string. That is what
-  the script does today; it works in U-Boot's `test`, but it is not the string
-  comparison it looks like. `itest.s` is the string form, used for `bootdev`.
+- **Compare strings with `itest.s`, not `test -eq`.** `-eq` is numeric and is
+  always true on two strings, so an old `test "${fan}" -eq "pwm"` matched any
+  value. The fan block uses `itest.s "${fan}" == "pwm"`.
 - **The initramfs decision is parsed out of `bootargs`**, by stripping
   `.*root=/dev/` then `[0-9].*`. A rootfs specified by `PARTUUID=` or `LABEL=`
   leaves `bootdev` unparsed and takes the **non-MMC** branch, selecting
@@ -308,6 +310,6 @@ grep -nE 'load|entry' workspace/fitimage/fit-image.its | head
 |---|---|---|
 | Board hangs at `bootm` | Config name not in the FIT, or load address mismatch | Check `mkimage -l` configurations and `Load Address` |
 | Wrong camera overlay applied | IMX462 fallback caught an unknown sensor at `0x1a` | Add an explicit chip-ID branch |
-| No fan overlay despite hardware | `${fan}` not set in U-Boot env | `setenv fan pwm; saveenv` |
+| No fan overlay despite hardware | PWM-header fan: `${fan}` not set. Argon40 HAT: no answer at `0x1a` on bus 3 | PWM: `fan=pwm` in `/boot/uEnv.txt` or `setenv fan pwm; saveenv`. Argon40: check the HAT seating; the console prints `Argon40 fan HAT is detected` on a hit |
 | Initramfs times out waiting for `PARTUUID=…`/`LABEL=…` | Root is not a direct device pathname | Use `root=/dev/<device>`, or add identifier resolution to the initramfs |
 | boot.cmd edit has no effect | fitImage not re-assembled | `rcar-driver.sh build fitimage image` |

@@ -118,30 +118,26 @@ fi
 
 ```sh
 setenv fan_conf ''
-if test "${fan}" -eq "pwm" ; then
+if itest.s "${fan}" == "pwm" ; then
     setenv fan_conf '#fan-pwm'
-fi
-if test "${fan}" -eq "argon40" ; then
+else
     i2c dev 3
     if i2c probe 0x1a; then
+        echo Argon40 fan HAT is detected;
         setenv fan_conf '#fan-argon40'
     fi
 fi
 ```
 
-**Opt-in.** This script never sets `${fan}`. It comes from the saved
-U-Boot environment. No `fan` env means no fan overlay, whatever is plugged in:
+**Argon40 is autodetected.** With `${fan}` unset, the HAT is selected when
+`0x1a` answers on bus 3; no setup is needed. The PWM-header fan has no I2C
+device, so it stays opt-in and is taken on the env var alone, skipping the
+Argon40 probe:
 
 ```
-setenv fan pwm
-saveenv
+# /boot/uEnv.txt, or setenv fan pwm; saveenv
+fan=pwm
 ```
-
-`-eq` is U-Boot's `test` numeric operator being used on strings. It works
-here, but `itest.s` is the string comparison (as used for `bootdev` below).
-
-Only `argon40` also checks hardware (`0x1a` on bus 3); `pwm` is taken
-on the env var alone.
 
 ## Boot device and initramfs
 

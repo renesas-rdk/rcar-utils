@@ -74,13 +74,14 @@ elif i2c probe 0x48; then
 fi
 
 # Check FAN
+# fan=pwm selects the on-board PWM fan; otherwise use the Argon40 HAT if it answers on I2C3
 setenv fan_conf ''
 if itest.s "${fan}" == "pwm" ; then
     setenv fan_conf '#fan-pwm'
-fi
-if itest.s "${fan}" == "argon40" ; then
+else
     i2c dev 3
     if i2c probe 0x1a; then
+        echo Argon40 fan HAT is detected;
         setenv fan_conf '#fan-argon40'
     fi
 fi
